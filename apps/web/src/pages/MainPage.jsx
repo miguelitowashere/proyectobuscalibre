@@ -14,17 +14,35 @@ const COLORS = [
 
 export default function MainPage() {
   const [books, setBooks] = useState([]);
+  const [allCategories, setAllCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
 
+  // Carga categorías únicas desde todos los libros (sin filtros)
+  useEffect(() => {
+    fetch(`${API_URL}/books`)
+      .then((res) => res.json())
+      .then((data) => {
+        const items = data.items || [];
+        const cats = [...new Set(items.map((b) => b.category).filter(Boolean))].sort();
+        setAllCategories(cats);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Carga libros con filtros activos
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
 
-    const params = searchQuery.trim() ? `?q=${encodeURIComponent(searchQuery.trim())}` : '';
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (selectedCategory) params.set('category', selectedCategory.toLowerCase());
+    const query = params.toString();
 
-    fetch(`${API_URL}/books${params}`)
+    fetch(`${API_URL}/books${query ? '?' + query : ''}`)
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled) {
@@ -40,7 +58,7 @@ export default function MainPage() {
       });
 
     return () => { cancelled = true; };
-  }, [searchQuery]);
+  }, [searchQuery, selectedCategory]);
 
   function getInitials(title) {
     return title
@@ -94,17 +112,38 @@ export default function MainPage() {
 
       <main className="main-content">
         <aside className="sidebar">
+          <p className="sidebar-heading">CATEGORÍA</p>
           <ul className="sidebar-list">
             <li className="sidebar-item">
-              <span className="sidebar-indicator"></span>
-              <a href="#" className="sidebar-link active">Todos los libros</a>
+              {!selectedCategory && <span className="sidebar-indicator"></span>}
+              <button
+                className={`sidebar-link${!selectedCategory ? ' active' : ''}`}
+                onClick={() => setSelectedCategory('')}
+              >
+                Todos los libros
+              </button>
             </li>
+            {allCategories.map((cat) => (
+              <li key={cat} className="sidebar-item">
+                {selectedCategory === cat && <span className="sidebar-indicator"></span>}
+                <button
+                  className={`sidebar-link${selectedCategory === cat ? ' active' : ''}`}
+                  onClick={() => setSelectedCategory(cat)}
+                >
+                  {cat}
+                </button>
+              </li>
+            ))}
           </ul>
         </aside>
 
         <section className="book-gallery">
           <h2 className="gallery-title">
-            {searchQuery ? `Resultados para: "${searchQuery}"` : '¿Qué quieres leer hoy?'}
+            {searchQuery
+              ? `Resultados para: "${searchQuery}"`
+              : selectedCategory
+              ? selectedCategory
+              : '¿Qué quieres leer hoy?'}
           </h2>
 
           {loading ? (

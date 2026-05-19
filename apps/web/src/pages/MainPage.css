@@ -168,6 +168,14 @@ body {
   flex-shrink: 0;
 }
 
+.sidebar-heading {
+  font-size: 1rem;
+  font-weight: 900;
+  color: #e07b3c;
+  letter-spacing: 0.08em;
+  margin: 0 0 1.25rem 0;
+}
+
 .sidebar-list {
   list-style: none;
   padding: 0;
@@ -195,6 +203,16 @@ body {
   font-size: 1.125rem;
   font-weight: 700;
   color: #4b5563;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.sidebar-link:hover {
+  color: #e07b3c;
 }
 
 .sidebar-link.active {

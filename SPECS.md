@@ -440,7 +440,28 @@ npm run preview        # Preview build
 
 ## 14. Historial de Cambios Recientes
 
-### Sesión actual (Fase 2 - Calidad y Conexiones):
+### Sesión actual (Fase 4 - Conexión Supabase):
+
+| Archivo | Cambio |
+|---|---|
+| `apps/api/.env` | `DATA_SOURCE=postgres` + `DATABASE_URL` apuntando a Supabase |
+| `apps/api/src/modules/auth/auth.service.js` | Reescrito: eliminada dependencia de Knex y bcrypt. Ahora usa `findUserByCredentials`/`findUserById`/`listUsers` de `store.js` para ambos modos, igual que el resto del backend |
+
+### Sesión anterior (Fase 3 - Fix de entorno):
+
+| Archivo | Cambio |
+|---|---|
+| `apps/web/.env` | **Nuevo** - `VITE_API_URL=http://localhost:3001/api` (corrige el desajuste de puertos que impedía login y búsqueda de libros) |
+| `apps/api/.env` | **Nuevo** - Variables de entorno para modo memory: `PORT=3001`, `DATA_SOURCE=memory`, `JWT_SECRET`, `JWT_EXPIRES_IN` |
+| `apps/api/src/lib/http.js` | + Headers CORS en todas las respuestas + manejo de preflight OPTIONS (fix login bloqueado por browser) |
+| `apps/web/src/pages/inventory/InventoryPage.jsx` | Fix pantalla blanca: `setAuthors` y `setCategories` ahora extraen `.items` de la respuesta, igual que books |
+| `apps/web/src/pages/inventory/InventoryPage.jsx` | + Crear autor/categoría inline desde el form de libro; + modales "Gestionar autores" y "Gestionar categorías" con lista completa, botón eliminar y agregar nuevo |
+| `apps/web/src/index.css` | + `.mgmt-modal`, `.mgmt-list`, `.mgmt-item`, `.mgmt-name`, `.new-category-row`, `.new-category-input` |
+| `apps/web/src/pages/MainPage.jsx` | + Sidebar de categorías dinámico: extrae categorías únicas de los libros, filtra por categoría vía API al hacer clic |
+| `apps/web/src/pages/MainPage.css` | + `.sidebar-heading` (título naranja "CATEGORÍA") + `.sidebar-link` como button sin estilos nativos |
+| `apps/web/src/index.css` | Forzado modo claro: `color-scheme: light`, eliminado bloque `prefers-color-scheme: dark` |
+
+### Sesión anterior (Fase 2 - Calidad y Conexiones):
 
 | Archivo | Cambio |
 |---|---|
