@@ -2,6 +2,7 @@ const {
   createOrder,
   updateOrder,
   cancelOrder,
+  sendOrder,
   listOrders,
   findOrderById,
   listOrdersByUser,
@@ -38,11 +39,16 @@ async function getOrdersHistoryByUser(userId) {
   return listOrdersByUser(userId);
 }
 
+async function dispatchOrder(orderId) {
+  return sendOrder(orderId);
+}
+
 module.exports = {
   listAllOrders,
   findOrder,
   createNewOrder,
   editOrder,
   cancelOrder: removeOrder,
+  dispatchOrder,
   listOrdersByUser: getOrdersHistoryByUser,
 };

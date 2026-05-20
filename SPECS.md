@@ -446,6 +446,7 @@ npm run preview        # Preview build
 |---|---|
 | `apps/api/.env` | `DATA_SOURCE=postgres` + `DATABASE_URL` apuntando a Supabase |
 | `apps/api/src/modules/auth/auth.service.js` | Reescrito: eliminada dependencia de Knex y bcrypt. Ahora usa `findUserByCredentials`/`findUserById`/`listUsers` de `store.js` para ambos modos, igual que el resto del backend |
+| `apps/api/src/data/postgres.js` | + `author_id` y `category_id` en los SELECT de libros + `mapBookRow`; fix transacción `createBookInStore` pasa `client` a `findBookById`; pool usa parámetros explícitos en vez de connection string |
 
 ### Sesión anterior (Fase 3 - Fix de entorno):
 
@@ -455,6 +456,29 @@ npm run preview        # Preview build
 | `apps/api/.env` | **Nuevo** - Variables de entorno para modo memory: `PORT=3001`, `DATA_SOURCE=memory`, `JWT_SECRET`, `JWT_EXPIRES_IN` |
 | `apps/api/src/lib/http.js` | + Headers CORS en todas las respuestas + manejo de preflight OPTIONS (fix login bloqueado por browser) |
 | `apps/web/src/pages/inventory/InventoryPage.jsx` | Fix pantalla blanca: `setAuthors` y `setCategories` ahora extraen `.items` de la respuesta, igual que books |
+| `apps/api/src/data/postgres.js` | + `getDashboardStats()`: top 3 libros, ventas diarias, ventas por categoría (solo estado='Enviado') |
+| `apps/api/src/data/store.js` | + `getDashboardStats()` modo memory; + `sendOrder()` cambia estado a 'Enviado' en modo memory |
+| `apps/api/src/app.js` | + `GET /api/reports/dashboard` |
+| `apps/web/src/services/reports.service.js` | + método `getDashboard()` |
+| `apps/web/src/pages/dashboard/DashboardPage.jsx` | **Nuevo** - Top 3 libros, tabla ventas diarias, gráfica barras CSS por categoría |
+| `apps/web/src/pages/dashboard/DashboardPage.css` | **Nuevo** - Estilos dashboard: ranking, tabla, gráfica barras |
+| `apps/web/src/App.jsx` | Usa `DashboardPage` real en vez del placeholder `<h1>` |
+| `apps/api/src/data/postgres.js` | + `sendOrder()` UPDATE pedidos SET estado='Enviado' |
+| `apps/api/src/modules/orders/orders.service.js` | + `dispatchOrder()` |
+| `apps/api/src/modules/orders/orders.controller.js` | + handler `sendOrder` |
+| `apps/api/src/app.js` | + ruta `PUT /api/orders/:id/send` con verifyToken |
+| `apps/web/src/services/orders.service.js` | + método `send(id)` |
+| `apps/web/src/pages/orders/OrdersPage.jsx` | + botón "📦 Enviar" solo para Administrador; estado 'Enviado' en statusLabels |
+| `apps/web/src/components/layout/DashboardLayout.jsx` | + icono buzón 📬 con badge para Cliente; panel de notificaciones con mensajes de pedidos enviados |
+| `apps/web/src/index.css` | + `.status-sent`, `.btn-send`, estilos buzón y panel de notificaciones |
+| `apps/web/src/App.jsx` | + Roles en rutas; eliminada ruta /reports (reemplazada por Dashboard) |
+| `apps/web/src/components/ProtectedRoute.jsx` | Redirige a /orders en vez de /unauthorized cuando el rol no tiene acceso |
+| `apps/web/src/context/AuthContext.jsx` | `login()` ahora retorna `{ user }` para redirect por rol |
+| `apps/web/src/pages/auth/LoginPage.jsx` | Redirect post-login según rol: Cliente → /orders, otros → /dashboard |
+| `apps/web/src/components/layout/DashboardLayout.jsx` | Sidebar filtra items por rol del usuario |
+| `apps/web/src/pages/orders/OrdersPage.jsx` | Cliente ve solo sus pedidos (getUserHistory), oculta columna Usuario y selector de usuario en form |
+| `apps/web/src/pages/MainPage.jsx` | + Carrito funcional: agregar/quitar/ajustar cantidad, panel lateral, checkout crea pedido real, persiste en localStorage |
+| `apps/web/src/pages/MainPage.css` | + Estilos carrito: panel, botones qty, badge, checkout, success state |
 | `apps/web/src/pages/inventory/InventoryPage.jsx` | + Crear autor/categoría inline desde el form de libro; + modales "Gestionar autores" y "Gestionar categorías" con lista completa, botón eliminar y agregar nuevo |
 | `apps/web/src/index.css` | + `.mgmt-modal`, `.mgmt-list`, `.mgmt-item`, `.mgmt-name`, `.new-category-row`, `.new-category-input` |
 | `apps/web/src/pages/MainPage.jsx` | + Sidebar de categorías dinámico: extrae categorías únicas de los libros, filtra por categoría vía API al hacer clic |

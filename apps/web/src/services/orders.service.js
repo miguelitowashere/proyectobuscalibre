@@ -55,6 +55,14 @@ export const ordersService = {
     return handleResponse(res);
   },
 
+  async send(id) {
+    const res = await fetch(`${API_URL}/orders/${id}/send`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
+
   async getUserHistory(userId) {
     const res = await fetch(`${API_URL}/users/${userId}/orders`, {
       headers: getAuthHeaders(),

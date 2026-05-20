@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.returnTo;
+  const openCart = location.state?.openCart;
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
@@ -21,8 +24,12 @@ export default function LoginPage() {
     setError('');
 
     try {
-      await login(form.email, form.password);
-      navigate('/dashboard');
+      const { user } = await login(form.email, form.password);
+      if (returnTo) {
+        navigate(returnTo, { state: openCart ? { openCart: true } : {} });
+      } else {
+        navigate(user.role === 'Cliente' ? '/orders' : '/dashboard');
+      }
     } catch (err) {
       setError(err.message || 'Error al iniciar sesión');
     } finally {
