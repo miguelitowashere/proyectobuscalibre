@@ -16,6 +16,7 @@ const {
   getOrderById,
   listOrders,
   updateOrder,
+  sendOrder,
   getUserOrderHistory,
 } = require("./modules/orders/orders.controller");
 const { getStatistics } = require("./modules/reports/reports.controller");
@@ -86,9 +87,28 @@ function createApp() {
   router.put("/api/orders/:id", verifyToken, validateBody(updateOrderSchema), updateOrder);
   router.delete("/api/orders/:id", verifyToken, deleteOrder);
 
+  router.put("/api/orders/:id/send", verifyToken, sendOrder);
+
+  router.get("/api/notifications", verifyToken, async (req) => {
+    const { getNotifications } = require("./data/store");
+    const items = await getNotifications(req.userId);
+    return { status: 200, body: { items } };
+  });
+
+  router.put("/api/notifications/read", verifyToken, async (req) => {
+    const { markNotificationsRead } = require("./data/store");
+    await markNotificationsRead(req.userId);
+    return { status: 200, body: { ok: true } };
+  });
   router.get("/api/users/:userId/orders", verifyToken, getUserOrderHistory);
 
   router.get("/api/reports/statistics", verifyToken, getStatistics);
+
+  router.get("/api/reports/dashboard", verifyToken, async () => {
+    const { getDashboardStats } = require("./data/store");
+    const data = await getDashboardStats();
+    return { status: 200, body: data };
+  });
 
   router.get("/api/exchange/orders/export", verifyToken, exportOrders);
   router.post("/api/exchange/orders/import", verifyToken, importOrders);

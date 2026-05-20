@@ -1,0 +1,122 @@
+.dash-section {
+  margin-bottom: 36px;
+}
+
+.dash-section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-h);
+  margin: 0 0 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+}
+
+/* Top 3 */
+.top-books-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.top-book-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  transition: transform 0.15s;
+}
+
+.top-book-card:hover { transform: translateX(4px); }
+
+.rank-1 { border-left: 4px solid #f59e0b; }
+.rank-2 { border-left: 4px solid #9ca3af; }
+.rank-3 { border-left: 4px solid #92400e; }
+
+.rank-medal { font-size: 2rem; flex-shrink: 0; }
+
+.rank-info { flex: 1; min-width: 0; }
+
+.rank-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-h);
+  margin: 0 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rank-code {
+  font-size: 12px;
+  color: var(--text);
+  font-family: var(--mono);
+  margin: 0;
+}
+
+.rank-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.rank-sold {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.rank-revenue {
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* Bar chart */
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bar-label {
+  width: 120px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.bar-track {
+  flex: 1;
+  height: 28px;
+  background: var(--code-bg);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 0.6s ease;
+  min-width: 4px;
+}
+
+.bar-value {
+  width: 36px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-h);
+  text-align: left;
+  flex-shrink: 0;
+}

@@ -5,6 +5,7 @@ const {
   editOrder,
   findOrder,
   listAllOrders,
+  dispatchOrder,
   listOrdersByUser,
 } = require("./orders.service");
 
@@ -55,11 +56,19 @@ async function getUserOrderHistory({ params }) {
   };
 }
 
+async function sendOrder({ params }) {
+  return {
+    status: 200,
+    body: await dispatchOrder(params.id),
+  };
+}
+
 module.exports = {
   listOrders,
   getOrderById,
   createOrder,
   updateOrder,
   deleteOrder,
+  sendOrder,
   getUserOrderHistory,
 };

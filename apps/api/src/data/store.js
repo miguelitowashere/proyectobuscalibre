@@ -1,4 +1,6 @@
 const { randomUUID } = require("node:crypto");
+
+const notifications = [];
 const { config } = require("../config");
 const { HttpError } = require("../lib/http");
 
@@ -327,6 +329,100 @@ async function updateOrder(orderId, payload) {
 
   syncInventoryFromOrders();
   return serializeOrder(current);
+}
+
+async function sendOrder(orderId) {
+  if (usePostgres()) {
+    return getPostgres().sendOrder(orderId);
+  }
+
+  const current = orders.find((candidate) => candidate.id === String(orderId));
+  if (!current) throw new HttpError(404, "Pedido no encontrado");
+  if (current.status === "Cancelado") throw new HttpError(409, "No se puede enviar un pedido cancelado");
+  if (current.status === "Enviado") throw new HttpError(409, "El pedido ya fue enviado");
+
+  current.status = "Enviado";
+  current.updatedAt = new Date().toISOString();
+
+  notifications.push({
+    id: randomUUID(),
+    orderId: String(orderId),
+    userId: current.userId,
+    mensaje: `Tu pedido #${orderId} está en camino. ¡Gracias por tu compra en BuscaLibro!`,
+    leido: false,
+    created_at: new Date().toISOString(),
+  });
+
+  return serializeOrder(current);
+}
+
+async function getDashboardStats() {
+  if (usePostgres()) return getPostgres().getDashboardStats();
+
+  const sent = orders.filter(o => o.status === "Enviado");
+
+  // Top 3 libros
+  const bookTotals = new Map();
+  sent.forEach(order => {
+    order.items.forEach(item => {
+      const prev = bookTotals.get(item.bookId) || { sold: 0, revenue: 0 };
+      bookTotals.set(item.bookId, {
+        sold: prev.sold + item.quantity,
+        revenue: prev.revenue + item.quantity * item.unitPrice,
+      });
+    });
+  });
+  const topBooks = [...bookTotals.entries()]
+    .sort((a, b) => b[1].sold - a[1].sold)
+    .slice(0, 3)
+    .map(([bookId, data]) => {
+      const book = books.find(b => b.id === bookId);
+      return { title: book?.title || 'Desconocido', code: book?.code || bookId, total_sold: data.sold, total_revenue: data.revenue };
+    });
+
+  // Ventas diarias
+  const dayMap = new Map();
+  sent.forEach(order => {
+    const date = order.createdAt.slice(0, 10);
+    const prev = dayMap.get(date) || { orders: 0, books_sold: 0, revenue: 0 };
+    const booksSold = order.items.reduce((s, i) => s + i.quantity, 0);
+    const rev = order.items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
+    dayMap.set(date, { orders: prev.orders + 1, books_sold: prev.books_sold + booksSold, revenue: prev.revenue + rev });
+  });
+  const dailySales = [...dayMap.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 30)
+    .map(([date, data]) => ({ date, ...data }));
+
+  // Por categoría
+  const catMap = new Map();
+  sent.forEach(order => {
+    order.items.forEach(item => {
+      const book = books.find(b => b.id === item.bookId);
+      const cat = book?.category || 'Sin categoría';
+      catMap.set(cat, (catMap.get(cat) || 0) + item.quantity);
+    });
+  });
+  const salesByCategory = [...catMap.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([category, total_sold]) => ({ category, total_sold }));
+
+  return { topBooks, dailySales, salesByCategory };
+}
+
+async function getNotifications(userId) {
+  if (usePostgres()) return getPostgres().getNotifications(userId);
+  return notifications
+    .filter((n) => n.userId === String(userId))
+    .map((n) => ({ ...n }))
+    .reverse();
+}
+
+async function markNotificationsRead(userId) {
+  if (usePostgres()) return getPostgres().markNotificationsRead(userId);
+  notifications
+    .filter((n) => n.userId === String(userId) && !n.leido)
+    .forEach((n) => { n.leido = true; });
 }
 
 async function cancelOrder(orderId) {
@@ -861,6 +957,10 @@ module.exports = {
   createOrder,
   updateOrder,
   cancelOrder,
+  sendOrder,
+  getDashboardStats,
+  getNotifications,
+  markNotificationsRead,
   listOrdersByUser,
   getStatistics,
   listAuthors,

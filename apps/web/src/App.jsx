@@ -1,25 +1,22 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/auth/LoginPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './components/layout/DashboardLayout';
 import MainPage from './pages/MainPage';
+import DashboardPage from './pages/dashboard/DashboardPage';
 import InventoryPage from './pages/inventory/InventoryPage';
 import OrdersPage from './pages/orders/OrdersPage';
-import ReportsPage from './pages/reports/ReportsPage';
-
-function DashboardPage() {
-  return <h1>Dashboard</h1>;
-}
 
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<MainPage />} />
+
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={['Administrador', 'Vendedor']}>
             <DashboardLayout><DashboardPage /></DashboardLayout>
           </ProtectedRoute>
         }
@@ -27,7 +24,7 @@ export default function App() {
       <Route
         path="/inventory"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute roles={['Administrador']}>
             <DashboardLayout><InventoryPage /></DashboardLayout>
           </ProtectedRoute>
         }
@@ -40,14 +37,7 @@ export default function App() {
           </ProtectedRoute>
         }
       />
-      <Route
-        path="/reports"
-        element={
-          <ProtectedRoute>
-            <DashboardLayout><ReportsPage /></DashboardLayout>
-          </ProtectedRoute>
-        }
-      />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

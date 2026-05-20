@@ -21,4 +21,11 @@ export const reportsService = {
     });
     return handleResponse(res);
   },
+
+  async getDashboard() {
+    const res = await fetch(`${API_URL}/reports/dashboard`, {
+      headers: getAuthHeaders(),
+    });
+    return handleResponse(res);
+  },
 };

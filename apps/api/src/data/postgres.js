@@ -15,8 +15,14 @@ function getPool() {
     );
   }
 
+  const url = new URL(config.databaseUrl);
+
   pool = new Pool({
-    connectionString: config.databaseUrl,
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    host: url.hostname,
+    port: Number(url.port) || 5432,
+    database: url.pathname.replace(/^\//, ''),
     ssl: config.databaseSsl ? { rejectUnauthorized: false } : false,
   });
 
@@ -90,7 +96,9 @@ async function listBooks(filters) {
         l.isbn,
         l.titulo AS title,
         COALESCE(l.descripcion, '') AS description,
+        l.id_autor::text AS author_id,
         COALESCE(a.nombre, 'Autor desconocido') AS author_name,
+        l.id_categoria::text AS category_id,
         COALESCE(c.nombre_categoria, 'Sin categoria') AS category,
         l.precio::float8 AS price,
         COALESCE(i.stock_fisico - i.stock_reservado, 0) AS stock,
@@ -109,7 +117,7 @@ async function listBooks(filters) {
     .filter((book) => applyBookFilters(book, filters));
 }
 
-async function findBookById(bookId) {
+async function findBookById(bookId, client = null) {
   const result = await query(
     `
       SELECT
@@ -118,7 +126,9 @@ async function findBookById(bookId) {
         l.isbn,
         l.titulo AS title,
         COALESCE(l.descripcion, '') AS description,
+        l.id_autor::text AS author_id,
         COALESCE(a.nombre, 'Autor desconocido') AS author_name,
+        l.id_categoria::text AS category_id,
         COALESCE(c.nombre_categoria, 'Sin categoria') AS category,
         l.precio::float8 AS price,
         COALESCE(i.stock_fisico - i.stock_reservado, 0) AS stock,
@@ -131,7 +141,8 @@ async function findBookById(bookId) {
         AND l.esta_activo = TRUE
       LIMIT 1
     `,
-    [bookId]
+    [bookId],
+    client || getPool()
   );
 
   if (!result.rows[0]) {
@@ -150,7 +161,9 @@ async function lookupBook(value) {
         l.isbn,
         l.titulo AS title,
         COALESCE(l.descripcion, '') AS description,
+        l.id_autor::text AS author_id,
         COALESCE(a.nombre, 'Autor desconocido') AS author_name,
+        l.id_categoria::text AS category_id,
         COALESCE(c.nombre_categoria, 'Sin categoria') AS category,
         l.precio::float8 AS price,
         COALESCE(i.stock_fisico - i.stock_reservado, 0) AS stock,
@@ -715,7 +728,7 @@ async function createBookInStore(data) {
       client
     );
 
-    return findBookById(bookId);
+    return findBookById(bookId, client);
   });
 }
 
@@ -800,7 +813,9 @@ function mapBookRow(row) {
     isbn: row.isbn,
     title: row.title,
     description: row.description,
+    authorId: row.author_id,
     authors: [row.author_name],
+    categoryId: row.category_id,
     category: row.category,
     price: Number(row.price),
     stock: Number(row.stock),
@@ -1017,6 +1032,89 @@ async function loadSingleOrder(orderId, client = getPool()) {
   return orders[0];
 }
 
+async function sendOrder(orderId) {
+  const current = await loadSingleOrder(orderId);
+  if (current.status === "Cancelado") throw new HttpError(409, "No se puede enviar un pedido cancelado");
+  if (current.status === "Enviado") throw new HttpError(409, "El pedido ya fue enviado");
+
+  await query(`UPDATE pedidos SET estado = 'Enviado' WHERE id_pedido = $1`, [orderId]);
+
+  await query(
+    `INSERT INTO notificaciones (id_usuario, id_pedido, mensaje)
+     SELECT id_usuario, id_pedido,
+       'Tu pedido #' || id_pedido || ' está en camino. ¡Gracias por tu compra en BuscaLibro!'
+     FROM pedidos WHERE id_pedido = $1`,
+    [orderId]
+  );
+
+  return loadSingleOrder(orderId);
+}
+
+async function getDashboardStats() {
+  const [topBooksRes, dailySalesRes, categoryRes] = await Promise.all([
+    query(`
+      SELECT l.titulo AS title, COALESCE(l.codigo_libro, l.id_libro::text) AS code,
+             SUM(dp.cantidad)::int AS total_sold,
+             SUM(dp.precio_historico * dp.cantidad)::float8 AS total_revenue
+      FROM detalle_pedidos dp
+      JOIN pedidos p ON p.id_pedido = dp.id_pedido
+      JOIN libros l ON l.id_libro = dp.id_libro
+      WHERE p.estado = 'Enviado'
+      GROUP BY l.id_libro, l.titulo, l.codigo_libro
+      ORDER BY total_sold DESC
+      LIMIT 3
+    `),
+    query(`
+      SELECT DATE(p.fecha_registro)::text AS date,
+             COUNT(DISTINCT p.id_pedido)::int AS orders,
+             SUM(dp.cantidad)::int AS books_sold,
+             SUM(p.precio_total)::float8 AS revenue
+      FROM pedidos p
+      JOIN detalle_pedidos dp ON dp.id_pedido = p.id_pedido
+      WHERE p.estado = 'Enviado'
+      GROUP BY DATE(p.fecha_registro)
+      ORDER BY date DESC
+      LIMIT 30
+    `),
+    query(`
+      SELECT c.nombre_categoria AS category,
+             SUM(dp.cantidad)::int AS total_sold
+      FROM detalle_pedidos dp
+      JOIN pedidos p ON p.id_pedido = dp.id_pedido
+      JOIN libros l ON l.id_libro = dp.id_libro
+      JOIN categorias c ON c.id_categoria = l.id_categoria
+      WHERE p.estado = 'Enviado'
+      GROUP BY c.id_categoria, c.nombre_categoria
+      ORDER BY total_sold DESC
+    `),
+  ]);
+
+  return {
+    topBooks: topBooksRes.rows,
+    dailySales: dailySalesRes.rows,
+    salesByCategory: categoryRes.rows,
+  };
+}
+
+async function getNotifications(userId) {
+  const result = await query(
+    `SELECT id_notificacion::text AS id, id_pedido::text AS order_id,
+            mensaje, leido, fecha_creacion AS created_at
+     FROM notificaciones
+     WHERE id_usuario = $1
+     ORDER BY fecha_creacion DESC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+async function markNotificationsRead(userId) {
+  await query(
+    `UPDATE notificaciones SET leido = TRUE WHERE id_usuario = $1 AND leido = FALSE`,
+    [userId]
+  );
+}
+
 module.exports = {
   findUserByCredentials,
   findUserById,
@@ -1031,6 +1129,10 @@ module.exports = {
   createOrder,
   updateOrder,
   cancelOrder,
+  sendOrder,
+  getDashboardStats,
+  getNotifications,
+  markNotificationsRead,
   listOrdersByUser,
   getStatistics,
   listAuthors,

@@ -2,10 +2,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 function getAuthHeaders() {
   const token = localStorage.getItem('token');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 async function handleResponse(res) {
@@ -14,9 +11,17 @@ async function handleResponse(res) {
   return data;
 }
 
-export const usersService = {
+export const notificationsService = {
   async list() {
-    const res = await fetch(`${API_URL}/users`, { headers: getAuthHeaders() });
+    const res = await fetch(`${API_URL}/notifications`, { headers: getAuthHeaders() });
+    return handleResponse(res);
+  },
+
+  async markRead() {
+    const res = await fetch(`${API_URL}/notifications/read`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+    });
     return handleResponse(res);
   },
 };

@@ -2,9 +2,14 @@ import { useState, useEffect, useCallback } from 'react';
 import { ordersService } from '../../services/orders.service';
 import { booksService } from '../../services/books.service';
 import { usersService } from '../../services/users.service';
+import { useAuth } from '../../context/AuthContext';
 import Modal from '../../components/ui/Modal';
 
 export default function OrdersPage() {
+  const { user } = useAuth();
+  const isCliente = user?.role === 'Cliente';
+  const isAdmin = user?.role === 'Administrador';
+
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [books, setBooks] = useState([]);
@@ -20,26 +25,34 @@ export default function OrdersPage() {
     try {
       setLoading(true);
       setError('');
-      const [ordersRes, usersRes, booksRes] = await Promise.all([
-        ordersService.list(),
-        usersService.list(),
+
+      const [ordersRes, booksRes] = await Promise.all([
+        isCliente
+          ? ordersService.getUserHistory(user.id)
+          : ordersService.list(),
         booksService.list(),
       ]);
-      setOrders(ordersRes.items || ordersRes);
-      setUsers(usersRes);
+
+      const rawOrders = ordersRes.items || ordersRes;
+      setOrders(Array.isArray(rawOrders) ? rawOrders : []);
       setBooks(booksRes.items || booksRes);
+
+      if (!isCliente) {
+        const usersRes = await usersService.list();
+        setUsers(usersRes);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isCliente, user]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
   function openCreate() {
     setEditingId(null);
-    setForm({ userId: '', items: [{ bookId: '', quantity: 1 }] });
+    setForm({ userId: isCliente ? user.id : '', items: [{ bookId: '', quantity: 1 }] });
     setError('');
     setModalOpen(true);
   }
@@ -71,26 +84,21 @@ export default function OrdersPage() {
   }
 
   function removeItem(index) {
-    setForm((prev) => {
-      const items = prev.items.filter((_, i) => i !== index);
-      return { ...prev, items };
-    });
+    setForm((prev) => ({ ...prev, items: prev.items.filter((_, i) => i !== index) }));
   }
 
   async function handleSave(e) {
     e.preventDefault();
     setSaving(true);
     setError('');
-
     try {
       const payload = {
-        userId: form.userId,
+        userId: isCliente ? user.id : form.userId,
         items: form.items.map((item) => ({
           bookId: item.bookId,
           quantity: Number(item.quantity),
         })),
       };
-
       if (editingId) {
         await ordersService.update(editingId, payload);
       } else {
@@ -105,8 +113,19 @@ export default function OrdersPage() {
     }
   }
 
+  async function handleSend(order) {
+    if (!window.confirm(`¿Confirmar envío del pedido #${order.id?.slice(0, 8)}?\nEl cliente recibirá una notificación.`)) return;
+    try {
+      setError('');
+      await ordersService.send(order.id);
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function handleCancel(order) {
-    if (!window.confirm(`¿Cancelar el pedido #${order.id}?`)) return;
+    if (!window.confirm(`¿Cancelar el pedido #${order.id?.slice(0, 8)}?`)) return;
     try {
       setError('');
       await ordersService.cancel(order.id);
@@ -117,9 +136,10 @@ export default function OrdersPage() {
   }
 
   const statusLabels = {
-    Pendiente: { label: 'Pendiente', className: 'status-pending' },
-    Cancelado: { label: 'Cancelado', className: 'status-cancelled' },
+    Pendiente:  { label: 'Pendiente',  className: 'status-pending' },
+    Cancelado:  { label: 'Cancelado',  className: 'status-cancelled' },
     Completado: { label: 'Completado', className: 'status-completed' },
+    Enviado:    { label: 'Enviado',    className: 'status-sent' },
   };
 
   function getItemTotal(items) {
@@ -129,7 +149,7 @@ export default function OrdersPage() {
   return (
     <div className="page-container">
       <div className="page-header">
-        <h1>Pedidos</h1>
+        <h1>{isCliente ? 'Mis pedidos' : 'Pedidos'}</h1>
         <button className="btn btn-primary" onClick={openCreate}>+ Nuevo pedido</button>
       </div>
 
@@ -143,7 +163,7 @@ export default function OrdersPage() {
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Usuario</th>
+                {!isCliente && <th>Usuario</th>}
                 <th>Estado</th>
                 <th>Total</th>
                 <th>Fecha</th>
@@ -152,22 +172,27 @@ export default function OrdersPage() {
             </thead>
             <tbody>
               {orders.length === 0 ? (
-                <tr><td colSpan={6} className="empty-row">No hay pedidos registrados</td></tr>
+                <tr><td colSpan={isCliente ? 5 : 6} className="empty-row">No hay pedidos registrados</td></tr>
               ) : orders.map((order) => {
                 const st = statusLabels[order.status] || { label: order.status, className: '' };
                 return (
                   <tr key={order.id}>
                     <td><span className="code-badge">#{order.id?.slice(0, 8)}</span></td>
-                    <td>{order.userName}</td>
+                    {!isCliente && <td>{order.userName}</td>}
                     <td><span className={`status-badge ${st.className}`}>{st.label}</span></td>
-                    <td>${Number(order.total || getItemTotal(order.items)).toLocaleString()}</td>
+                    <td>${Number(order.total || getItemTotal(order.items || [])).toLocaleString()}</td>
                     <td className="cell-date">{new Date(order.createdAt).toLocaleDateString()}</td>
                     <td>
                       <button className="btn btn-sm btn-outline" onClick={() => setExpandedId(expandedId === order.id ? null : order.id)}>
                         {expandedId === order.id ? 'Ocultar' : 'Ver'}
                       </button>
-                      {order.status !== 'Cancelado' && (
+                      {order.status !== 'Cancelado' && order.status !== 'Enviado' && (
                         <>
+                          {isAdmin && (
+                            <button className="btn btn-sm btn-send" onClick={() => handleSend(order)}>
+                              📦 Enviar
+                            </button>
+                          )}
                           <button className="btn btn-sm btn-outline" onClick={() => openEdit(order)}>Editar</button>
                           <button className="btn btn-sm btn-danger" onClick={() => handleCancel(order)}>Cancelar</button>
                         </>
@@ -184,15 +209,10 @@ export default function OrdersPage() {
             if (!order) return null;
             return (
               <div className="order-details">
-                <h3>Detalle del pedido #{order.id?.slice(0, 8)}</h3>
+                <h3>Detalle #{order.id?.slice(0, 8)}</h3>
                 <table className="data-table">
                   <thead>
-                    <tr>
-                      <th>Libro</th>
-                      <th>Cantidad</th>
-                      <th>Precio unitario</th>
-                      <th>Subtotal</th>
-                    </tr>
+                    <tr><th>Libro</th><th>Cantidad</th><th>Precio unit.</th><th>Subtotal</th></tr>
                   </thead>
                   <tbody>
                     {(order.items || []).map((item, i) => (
@@ -205,7 +225,7 @@ export default function OrdersPage() {
                     ))}
                     <tr className="total-row">
                       <td colSpan={3}>Total</td>
-                      <td>${Number(order.total || getItemTotal(order.items)).toLocaleString()}</td>
+                      <td>${Number(order.total || getItemTotal(order.items || [])).toLocaleString()}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -217,13 +237,15 @@ export default function OrdersPage() {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Editar pedido' : 'Nuevo pedido'}>
         <form onSubmit={handleSave} className="crud-form">
-          <div className="field">
-            <label htmlFor="userId">Usuario *</label>
-            <select id="userId" name="userId" value={form.userId} onChange={handleFormChange} required>
-              <option value="">Seleccionar usuario</option>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
-            </select>
-          </div>
+          {!isCliente && (
+            <div className="field">
+              <label htmlFor="userId">Usuario *</label>
+              <select id="userId" name="userId" value={form.userId} onChange={handleFormChange} required>
+                <option value="">Seleccionar usuario</option>
+                {users.map((u) => <option key={u.id} value={u.id}>{u.name} ({u.role})</option>)}
+              </select>
+            </div>
+          )}
 
           <h4>Libros</h4>
           {form.items.map((item, index) => (

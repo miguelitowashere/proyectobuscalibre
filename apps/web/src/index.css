@@ -475,6 +475,130 @@ code {
 .status-completed { background: #ecfdf5; color: #065f46; }
 .status-available { background: #ecfdf5; color: #065f46; }
 .status-reserved { background: #fef3c7; color: #92400e; }
+.status-sent { background: #dbeafe; color: #1e40af; }
+
+.btn-send {
+  background: #2563eb;
+  color: #fff;
+  border: none;
+}
+.btn-send:hover { background: #1d4ed8; }
+
+/* Notification button */
+.notif-btn {
+  position: relative;
+  background: none;
+  border: none;
+  font-size: 1.4rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  line-height: 1;
+}
+.notif-btn:hover { background: var(--code-bg); }
+
+.notif-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 900;
+  border-radius: 9999px;
+  padding: 1px 5px;
+  min-width: 16px;
+  text-align: center;
+}
+
+/* Notification panel */
+.notif-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(0,0,0,0.3);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding-top: 60px;
+}
+
+.notif-panel {
+  width: 360px;
+  max-width: 95vw;
+  background: var(--bg);
+  border-radius: 12px 0 0 12px;
+  box-shadow: -4px 4px 24px rgba(0,0,0,0.15);
+  overflow: hidden;
+}
+
+.notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notif-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.notif-close {
+  background: none;
+  border: none;
+  font-size: 1rem;
+  cursor: pointer;
+  color: var(--text);
+}
+.notif-close:hover { color: var(--text-h); }
+
+.notif-body { padding: 12px 0; }
+
+.notif-empty {
+  text-align: center;
+  color: var(--text);
+  font-size: 14px;
+  padding: 24px;
+}
+
+.notif-item {
+  display: flex;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.notif-item:last-child { border-bottom: none; }
+
+.notif-item-icon { font-size: 1.5rem; margin: 0; }
+
+.notif-item-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-h);
+  margin: 0 0 4px;
+}
+
+.notif-item-text {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0 0 4px;
+  line-height: 1.5;
+}
+
+.notif-item-date {
+  font-size: 11px;
+  color: var(--text);
+  margin: 0;
+  opacity: 0.7;
+}
+
+.notif-read {
+  opacity: 0.6;
+}
 
 .table-wrapper { overflow-x: auto; }
 
